@@ -1,0 +1,69 @@
+# MIF 2.1 - Минимальный рабочий тест Oxs_TimeStepZeeman
+# 1 ячейка, 2 стадии, быстрая симуляция
+
+set PI [expr {4*atan(1.)}]
+set mu0 [expr {4*$PI*1e-7}]
+set H0 1e3
+set omega [expr {2*$PI * 1e12}]  # Высокая частота для видимого изменения
+
+# Tcl процедура для spatiotemporal поля
+# Для 1 ячейки: возвращаем 3 значения
+proc SimpleField { total_time } {
+    global H0 omega
+    set Hx [expr {$H0 * sin(-$omega * $total_time)}]
+    return [list $Hx 0 0]
+}
+
+# Сетка: 1 ячейка
+Specify Oxs_BoxAtlas:sample {
+    xrange { 0 10e-9 }
+    yrange { 0 10e-9 }
+    zrange { 0 10e-9 }
+}
+
+Specify Oxs_RectangularMesh:mesh {
+    atlas :sample
+    cellsize { 10e-9 10e-9 10e-9 }
+}
+
+# Spatiotemporal Zeeman
+Specify Oxs_TimeStepZeeman:zeeman {
+    script SimpleField
+    multiplier [expr {0.001/$mu0}]
+}
+
+# Начальная намагниченность
+Specify Oxs_UniformVectorField:initial_m {
+    vector { 1 0 0 }
+    norm 1
+}
+
+# Energy
+Specify Oxs_UniformExchange:exchange {
+    A 1.3e-11
+}
+
+Specify Oxs_Demag:demag {}
+
+# Evolver
+Specify Oxs_RungeKuttaEvolve:evolver {
+    alpha 0.5
+    gamma_G 2.211e5
+    start_dm 0.01
+    error_rate 1.0
+    absolute_step_error 0.2
+    relative_step_error 0.01
+    max_timestep 1e-12
+}
+
+# Driver: 2 стадии, очень короткое время
+Specify Oxs_TimeDriver:driver {
+    basename spatiotemporal_test
+    evolver :evolver
+    mesh :mesh
+    Ms 8e5
+    m0 :initial_m
+    stopping_dm_dt 0.1
+    stage_count 2
+    stopping_time 1e-12
+}

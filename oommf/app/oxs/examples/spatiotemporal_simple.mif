@@ -1,0 +1,58 @@
+# MIF 2.1 - Минимальный тест Oxs_TimeStepZeeman
+
+set PI [expr {4*atan(1.)}]
+set H0 1e6
+set omega [expr {2*$PI * 1e9}]
+
+# Простая процедура - uniform поле
+proc SimpleField { total_time } {
+    global H0 omega
+    set Hx [expr {$H0 * sin(-$omega * $total_time)}]
+    return [list $Hx 0 0]
+}
+
+Specify Oxs_BoxAtlas:sample {
+    xrange { 0 100e-9 }
+    yrange { 0 100e-9 }
+    zrange { 0 10e-9 }
+}
+
+Specify Oxs_RectangularMesh:mesh {
+    atlas :sample
+    cellsize { 100e-9 100e-9 10e-9 }
+}
+
+Specify Oxs_TimeStepZeeman:zeeman {
+    script SimpleField
+}
+
+Specify Oxs_UniformVectorField:initial_m {
+    vector { 1 0 0 }
+    norm 1
+}
+
+Specify Oxs_UniformScalarField:Ms {
+    value 8e5
+}
+
+Specify Oxs_UniformExchange:exchange {
+    A 1.3e-11
+}
+
+Specify Oxs_Demag:demag {}
+
+Specify Oxs_RungeKuttaEvolve:evolver {
+    energy_method { :exchange :demag :zeeman }
+}
+
+Specify Oxs_TimeDriver:driver {
+    evolver :evolver
+    mesh :mesh
+    Ms :Ms
+    m0 :initial_m
+    H_ext :zeeman
+    alpha 0.1
+    gamma0 2.211e5
+    stage_count 5
+    stopping_time 5e-13
+}

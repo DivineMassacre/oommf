@@ -1,0 +1,70 @@
+# MIF 2.1 - Тест Oxs_TimeStepZeeman (ИСПРАВЛЕННЫЙ)
+# На основе stdprob4.mif
+
+set PI [expr {4*atan(1.)}]
+set mu0 [expr {4*$PI*1e-7}]
+
+# Параметры
+set H0 1e3       # Амплитуда поля (A/m) → 1e6 A/m = 1e3 * 1000 (multiplier)
+set omega [expr {2*$PI * 1e9}]
+
+# Tcl процедура для spatiotemporal поля
+proc SimpleField { total_time } {
+    global H0 omega
+    set Hx [expr {$H0 * sin(-$omega * $total_time)}]
+    return [list $Hx 0 0]
+}
+
+# Сетка
+Specify Oxs_BoxAtlas:sample {
+    xrange { 0 100e-9 }
+    yrange { 0 100e-9 }
+    zrange { 0 10e-9 }
+}
+
+Specify Oxs_RectangularMesh:mesh {
+    atlas :sample
+    cellsize { 50e-9 50e-9 10e-9 }
+}
+
+# Spatiotemporal Zeeman
+Specify Oxs_TimeStepZeeman:zeeman {
+    script SimpleField
+    multiplier [expr {0.001/$mu0}]  # Конвертация из mT в A/m
+}
+
+# Начальная намагниченность
+Specify Oxs_UniformVectorField:initial_m {
+    vector { 1 0 0 }
+    norm 1
+}
+
+# Energy
+Specify Oxs_UniformExchange:exchange {
+    A 1.3e-11
+}
+
+Specify Oxs_Demag:demag {}
+
+# Evolver с параметрами
+Specify Oxs_RungeKuttaEvolve:evolver {
+    alpha 0.5
+    gamma_G 2.211e5
+    start_dm 0.01
+    error_rate 1.0
+    absolute_step_error 0.2
+    relative_step_error 0.01
+    max_timestep 5e-13
+}
+
+# Driver
+Specify Oxs_TimeDriver:driver {
+    basename spatiotemporal_test
+    evolver :evolver
+    mesh :mesh
+    Ms 8e5
+    m0 :initial_m
+    stopping_dm_dt 0.01
+    stage_count 2
+    stopping_time 2e-13
+}

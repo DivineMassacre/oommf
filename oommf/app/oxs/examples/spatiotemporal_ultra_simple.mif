@@ -1,0 +1,50 @@
+# MIF 2.1 - Минимальный тест Oxs_TimeStepZeeman
+
+set PI [expr {4*atan(1.)}]
+set mu0 [expr {4*$PI*1e-7}]
+set H0 1e3
+set omega [expr {2*$PI * 1e9}]
+
+proc SimpleField { total_time } {
+    global H0 omega
+    set Hx [expr {$H0 * sin(-$omega * $total_time)}]
+    # Возвращаем значения для ВСЕХ 4 ячеек (2×2×1)
+    return [list $Hx 0 0  $Hx 0 0  $Hx 0 0  $Hx 0 0]
+}
+
+Specify Oxs_BoxAtlas:sample {
+    xrange { 0 100e-9 }
+    yrange { 0 100e-9 }
+    zrange { 0 10e-9 }
+}
+
+Specify Oxs_RectangularMesh:mesh {
+    atlas :sample
+    cellsize { 50e-9 50e-9 10e-9 }
+}
+
+Specify Oxs_TimeStepZeeman:zeeman {
+    script SimpleField
+}
+
+Specify Oxs_UniformVectorField:initial_m {
+    vector { 1 0 0 }
+    norm 1
+}
+
+Specify Oxs_UniformExchange:exchange {
+    A 1.3e-11
+}
+
+Specify Oxs_Demag:demag {}
+
+Specify Oxs_RungeKuttaEvolve:evolver {}
+
+Specify Oxs_TimeDriver:driver {
+    evolver :evolver
+    mesh :mesh
+    Ms 8e5
+    m0 :initial_m
+    stopping_dm_dt 0.01
+    stage_count 2
+}

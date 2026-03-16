@@ -1,0 +1,61 @@
+# MIF 2.1 - Минимальный тест Oxs_TimeStepZeeman
+
+set PI [expr {4*atan(1.)}]
+set H0 1e6
+set omega [expr {2*$PI * 1e9}]
+
+# Tcl процедура для spatiotemporal поля
+proc SimpleField { total_time } {
+    global H0 omega
+    set Hx [expr {$H0 * sin(-$omega * $total_time)}]
+    return [list $Hx 0 0]
+}
+
+# Сетка
+Specify Oxs_BoxAtlas:sample {
+    xrange { 0 100e-9 }
+    yrange { 0 100e-9 }
+    zrange { 0 10e-9 }
+}
+
+Specify Oxs_RectangularMesh:mesh {
+    atlas :sample
+    cellsize { 50e-9 50e-9 10e-9 }
+}
+
+# Spatiotemporal Zeeman
+Specify Oxs_TimeStepZeeman:zeeman {
+    script SimpleField
+}
+
+# Начальная намагниченность
+Specify Oxs_UniformVectorField:initial_m {
+    vector { 1 0 0 }
+    norm 1
+}
+
+# Ms
+Specify Oxs_UniformScalarField:Ms {
+    value 8e5
+}
+
+# Energy
+Specify Oxs_UniformExchange:exchange {
+    A 1.3e-11
+}
+
+Specify Oxs_Demag:demag {}
+
+# Evolver
+Specify Oxs_RungeKuttaEvolve:evolver {}
+
+# Driver
+Specify Oxs_TimeDriver:driver {
+    evolver :evolver
+    mesh :mesh
+    Ms :Ms
+    m0 :initial_m
+    H_ext :zeeman
+    stage_count 2
+    stopping_time 2e-13
+}

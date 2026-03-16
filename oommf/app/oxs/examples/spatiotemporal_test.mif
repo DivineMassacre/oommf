@@ -1,0 +1,87 @@
+# MIF 2.1
+# Тест Oxs_TimeStepZeeman - spatiotemporal Zeeman field
+
+set PI [expr {4*atan(1.)}]
+
+# Параметры
+set H0 1e6         # Амплитуда поля (A/m)
+set k [expr {2*$PI / 100e-9}]  # Волновое число
+set omega [expr {2*$PI * 1e9}] # Частота (1 GHz)
+set dt 1e-13       # Шаг времени
+
+# Tcl процедура для spatiotemporal поля
+# Возвращает tlist: {Hx_0 Hy_0 Hz_0 Hx_1 Hy_1 Hz_1 ...}
+proc TravelingWave { total_time } {
+    global H0 k omega
+    
+    # Для простоты - uniform поле (одинаковое для всех ячеек)
+    # В реальном использовании здесь был бы цикл по ячейкам
+    set Hx [expr {$H0 * sin(-$omega * $total_time)}]
+    set Hy 0
+    set Hz 0
+    
+    # Возвращаем 3 значения для 1 ячейки (тестовая сетка 1x1x1)
+    return [list $Hx $Hy $Hz]
+}
+
+# Сетка (очень маленькая для теста)
+Specify Oxs_BoxAtlas:sample {
+    xrange { 0 100e-9 }
+    yrange { 0 100e-9 }
+    zrange { 0 10e-9 }
+}
+
+set cellsize { 100e-9 100e-9 10e-9 }  # 1 ячейка
+Specify Oxs_RectangularMesh:mesh {
+    atlas :sample
+    cellsize $cellsize
+}
+
+# Spatiotemporal Zeeman поле
+Specify Oxs_TimeStepZeeman:zeeman {
+    script TravelingWave
+    dt $dt
+}
+
+# Намагниченность
+Specify Oxs_UniformVectorField:initial_m {
+    vector { 1 0 0 }
+    norm 1
+}
+
+# Ms
+Specify Oxs_UniformScalarField:Ms {
+    value 8e5
+}
+
+# Energy
+Specify Oxs_Exchange6Ngbr:exchange {
+    A 1.3e-11
+}
+
+Specify Oxs_Demag:demag {}
+
+# Симуляция
+Specify Oxs_RungeKuttaEvolve:evolver {
+    energy_method :exchange
+    energy_method :demag
+    energy_method :zeeman
+}
+
+Specify Oxs_TimeDriver:driver {
+    evolver :evolver
+    mesh :mesh
+    Ms :Ms
+    m0 :initial_m
+    H_ext :zeeman
+    alpha 0.1
+    gamma0 2.211e5
+    
+    stage_count 10
+    stopping_time 1e-12
+    
+    output_step {
+        step 1
+        file spatiotemporal_test.omf
+    }
+}
